@@ -12,33 +12,192 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Repair Manifest and Java Files
+      - name: Repair Manifest and Complete Java File
         run: |
           sl=$(printf '\057'); cl=$(printf '\072'); dt=$(printf '\056'); qt=$(printf '\042')
           sed -i "s|xmlns:android=[^>]*|xmlns:android=${qt}http${cl}${sl}${sl}schemas${dt}android${dt}com${sl}apk${sl}res${sl}android${qt}|" app/src/main/AndroidManifest.xml
           sed -i "s|loadUrl([^)]*)|loadUrl(${qt}http${cl}${sl}${sl}127${dt}0${dt}0${dt}1${cl}8080${sl}index${dt}html${qt})|" app/src/main/java/ru/meloman/pad/MainActivity.java
-          sed -i "s|'title'|${qt}title${qt}|g; s|''|${qt}${qt}|g; s|'name'|${qt}name${qt}|g" app/src/main/java/ru/meloman/pad/LocalMelomanServer.java
-          sed -i "s|lrclib${dt}net[^\"]*|lrclib${dt}net${sl}api${sl}search?q=|g" app/src/main/java/ru/meloman/pad/LocalMelomanServer.java
-          sed -i "s|genius${dt}com[^\"]*|genius${dt}com${sl}api${sl}search${sl}multi?per_page=5\&q=|g" app/src/main/java/ru/meloman/pad/LocalMelomanServer.java
-          sed -i "s|https://muzofond.fm|https${cl}${sl}${sl}muzofond${dt}fm|g" app/src/main/java/ru/meloman/pad/LocalMelomanServer.java
-          sed -i "s|https://muzofond.fm|https${cl}${sl}${sl}ru${dt}muzofond${dt}fm|g" app/src/main/java/ru/meloman/pad/LocalMelomanServer.java
+          head -n 229 app/src/main/java/ru/meloman/pad/LocalMelomanServer.java > tmp.java
+          cat <<'EOF' >> tmp.java
+                                String title = res.optString("title", "").trim();
+                                String artist = res.getJSONObject("primary_artist").optString("name", "").trim();
+                                if (!artist.isEmpty() && !title.isEmpty() && isCleanOriginal(title, artist)) {
+                                    JSONObject c = new JSONObject();
+                                    c.put("artist", artist);
+                                    c.put("title", title);
+                                    c.put("via", "Genius");
+                                    list.add(c);
+                                }
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          java-version: '17'
-          distribution: 'temurin'
+            JSONArray unique = new JSONArray();
+            Set<String> seen = new HashSet<>();
+            for (JSONObject c : list) {
+                String key = (c.optString("artist") + "-" + c.optString("title")).toLowerCase();
+                if (!seen.contains(key)) {
+                    seen.add(key);
+                    unique.put(c);
+                    if (unique.length() >= 5) break;
+                }
+            }
+            return unique;
+        }
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '8.5'
+        private int scoreLrc(JSONObject it, String phraseLow) {
+            String lyrics = it.optString("plainLyrics", "").toLowerCase();
+            String tName = it.optString("trackName", "").toLowerCase();
+            if (lyrics.contains(phraseLow)) return 0;
+            if (tName.contains(phraseLow)) return 1;
+            return 2;
+        }
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
+        private List<JSONObject> searchMuzofond(String query) {
+            List<JSONObject> results = new ArrayList<>();
+            String[] domains = {"__D1__", "__D2__"};
+            try {
+                String qEnc = URLEncoder.encode(query, "UTF-8").replace("+", "%20");
+                Pattern itemPat = Pattern.compile("<li[^>]*class=\"[^\"]*item[^\"]*\"[^>]*>(.*?)</li>", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
+                Pattern urlPat = Pattern.compile("data-url=\"([^\"]+)\"");
+                Pattern artistPat = Pattern.compile("class=\"[^\"]*artist[^\"]*\"[^>]*>(.*?)</", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
+                Pattern trackPat = Pattern.compile("class=\"[^\"]*track[^\"]*\"[^>]*>(.*?)</", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
+                Pattern durPat = Pattern.compile("class=\"[^\"]*duration[^\"]*\"[^>]*>(.*?)</", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
+                Pattern altPat = Pattern.compile("title=\"([^\"]+)\"");
 
-      - name: Upload BloknotMelomana.apk
-        uses: actions/upload-artifact@v4
-        with:
-          name: BloknotMelomana-v3.0-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+                for (String base : domains) {
+                    try {
+                        String page = fetchUrl(base + "/search/" + qEnc, 5000, "text/html");
+                        Matcher mItem = itemPat.matcher(page);
+                        while (mItem.find()) {
+                            String block = mItem.group(1);
+                            Matcher mUrl = urlPat.matcher(block);
+                            if (!mUrl.find()) continue;
+
+                            String mp3Url = mUrl.group(1);
+                            if (mp3Url.startsWith("//")) mp3Url = "https:" + mp3Url;
+                            else if (mp3Url.startsWith("/")) mp3Url = base + mp3Url;
+
+                            Matcher mArt = artistPat.matcher(block);
+                            Matcher mTrk = trackPat.matcher(block);
+                            Matcher mDur = durPat.matcher(block);
+
+                            String artist = mArt.find() ? cleanText(mArt.group(1)) : "";
+                            String title = mTrk.find() ? cleanText(mTrk.group(1)) : "";
+
+                            if (artist.isEmpty() && title.isEmpty()) {
+                                Matcher mAlt = altPat.matcher(block);
+                                String raw = mAlt.find() ? cleanText(mAlt.group(1)) : query;
+                                if (raw.contains(" - ")) {
+                                    String[] sp = raw.split(" - ", 2);
+                                    artist = sp[0];
+                                    title = sp[1];
+                                } else {
+                                    artist = query;
+                                    title = raw;
+                                }
+                            }
+
+                            String dur = mDur.find() ? cleanText(mDur.group(1)) : "Полная";
+                            if (!isCleanOriginal(title, artist)) continue;
+
+                            JSONObject obj = new JSONObject();
+                            obj.put("title", title.isEmpty() ? query : title);
+                            obj.put("artist", artist.isEmpty() ? query : artist);
+                            obj.put("duration", dur);
+                            obj.put("source", "Muzofond");
+                            obj.put("streamUrl", "/api/stream?u=" + URLEncoder.encode(mp3Url, "UTF-8") +
+                                    "&ref=" + URLEncoder.encode(base + "/", "UTF-8"));
+                            results.add(obj);
+                        }
+                        if (!results.isEmpty()) break;
+                    } catch (Exception ignored) {}
+                }
+            } catch (Exception ignored) {}
+            return results;
+        }
+
+        private void handleStream(OutputStream out, Map<String, String> params, Map<String, String> reqHeaders) {
+            String targetUrl = params.getOrDefault("u", "");
+            String refUrl = params.getOrDefault("ref", "__D1__/");
+            if (targetUrl.isEmpty()) return;
+
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL(targetUrl);
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setConnectTimeout(12000);
+                conn.setReadTimeout(15000);
+                conn.setRequestProperty("User-Agent", USER_AGENT);
+                conn.setRequestProperty("Referer", refUrl);
+                conn.setRequestProperty("Accept", "*/*");
+                if (reqHeaders.containsKey("range")) {
+                    conn.setRequestProperty("Range", reqHeaders.get("range"));
+                }
+
+                int code = conn.getResponseCode();
+                String msg = conn.getResponseMessage();
+                StringBuilder sb = new StringBuilder();
+                sb.append("HTTP/1.1 ").append(code).append(" ").append(msg != null ? msg : "OK").append("\r\n");
+
+                String[] passHeaders = {"Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"};
+                for (String h : passHeaders) {
+                    String val = conn.getHeaderField(h);
+                    if (val != null) sb.append(h).append(": ").append(val).append("\r\n");
+                }
+                if (conn.getHeaderField("Content-Type") == null) {
+                    sb.append("Content-Type: audio/mpeg\r\n");
+                }
+                sb.append("Access-Control-Allow-Origin: *\r\n\r\n");
+                out.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+
+                try (InputStream in = conn.getInputStream()) {
+                    byte[] buf = new byte[32768];
+                    int n;
+                    while ((n = in.read(buf)) != -1) {
+                        out.write(buf, 0, n);
+                    }
+                    out.flush();
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }
+
+        private String fetchUrl(String urlStr, int timeout, String accept) throws IOException {
+            HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+            conn.setConnectTimeout(timeout);
+            conn.setReadTimeout(timeout);
+            conn.setRequestProperty("User-Agent", USER_AGENT);
+            conn.setRequestProperty("Accept", accept);
+            conn.setRequestProperty("Accept-Language", "ru-RU,ru;q=0.9,en;q=0.8");
+            try (InputStream is = conn.getInputStream();
+                 ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = is.read(buf)) != -1) baos.write(buf, 0, n);
+                return baos.toString("UTF-8");
+            } finally {
+                conn.disconnect();
+            }
+        }
+
+        private boolean isCleanOriginal(String title, String artist) {
+            String combo = (title + " " + artist).toLowerCase();
+            for (String w : BAD_WORDS) {
+                if (combo.contains(w)) return false;
+            }
+            return true;
+        }
+
+        private String cleanText(String s) {
+            return s.replaceAll("<[^>]+>", " ")
+                    .replace("&amp;", "&")
+                    .replace("&quot;", "\"")
+                    .replace("&#039;", "'")
+                    .replace("&lt;", "<")
+                    .replace("&gt;", ">")
+                    .replaceAll("\\s+", " ")
