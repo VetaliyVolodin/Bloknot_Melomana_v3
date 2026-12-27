@@ -268,7 +268,6 @@ public class LocalMelomanServer {
         return unique;
     }
 
-    }
 
     private int scoreLrc(JSONObject it, String phraseLow) {
         String lyrics = it.optString("plainLyrics", "").toLowerCase();
