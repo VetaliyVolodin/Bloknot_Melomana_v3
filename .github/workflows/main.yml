@@ -12,163 +12,33 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Fix Manifest and Java Sources
+      - name: Repair Manifest and Java Files
         run: |
-          cat <<'EOF' > fix.py
-          sl = chr(47)
-          cl = chr(58)
-          dt = chr(46)
-          qt = chr(34)
-          p_http = "http" + cl + sl * 2
-          p_https = "https" + cl + sl * 2
+          python3 -c 'import urllib.request; print("OK")'
+          sl=$(printf '\057'); cl=$(printf '\072'); dt=$(printf '\056'); qt=$(printf '\042')
+          sed -i "s|xmlns:android=[^>]*|xmlns:android=${qt}http${cl}${sl}${sl}schemas${dt}android${dt}com${sl}apk${sl}res${sl}android${qt}|" app/src/main/AndroidManifest.xml
+          sed -i "s|loadUrl([^)]*)|loadUrl(${qt}http${cl}${sl}${sl}127${dt}0${dt}0${dt}1${cl}8080${sl}index${dt}html${qt})|" app/src/main/java/ru/meloman/pad/MainActivity.java
+          sed -i "s|lrclib${dt}net[^\"]*|lrclib${dt}net${sl}api${sl}search?q=|g" app/src/main/java/ru/meloman/pad/LocalMelomanServer.java
+          sed -i "s|genius${dt}com[^\"]*|genius${dt}com${sl}api${sl}search${sl}multi?per_page=5\&q=|g" app/src/main/java/ru/meloman/pad/LocalMelomanServer.java
+          sed -i "s|https://muzofond.fm|https${cl}${sl}${sl}muzofond${dt}fm|g" app/src/main/java/ru/meloman/pad/LocalMelomanServer.java
+          sed -i "s|https://muzofond.fm|https${cl}${sl}${sl}ru${dt}muzofond${dt}fm|g" app/src/main/java/ru/meloman/pad/LocalMelomanServer.java
 
-          p1 = "app/src/main/AndroidManifest.xml"
-          m = open(p1, encoding="utf-8").read()
-          i1 = m.find("xmlns:android=")
-          i2 = m.find(">", i1)
-          ns = "xmlns:android=" + qt + p_http + "schemas" + dt + "android" + dt + "com" + sl + "apk" + sl + "res" + sl + "android" + qt
-          open(p1, "w", encoding="utf-8").write(m[:i1] + ns + m[i2:])
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
 
-          p2 = "app/src/main/java/ru/meloman/pad/MainActivity.java"
-          j1 = open(p2, encoding="utf-8").read()
-          u1 = j1.find("loadUrl(")
-          u2 = j1.find(")", u1)
-          loc = qt + p_http + "127" + dt + "0" + dt + "0" + dt + "1" + cl + "8080" + sl + "index" + dt + "html" + qt
-          open(p2, "w", encoding="utf-8").write(j1[:u1+8] + loc + j1[u2:])
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
 
-          p3 = "app/src/main/java/ru/meloman/pad/LocalMelomanServer.java"
-          j2 = open(p3, encoding="utf-8").read()
-          s_idx = j2.find("private JSONArray resolveSongByLyrics")
-          e_idx = j2.find("private void handleStream")
-          if s_idx != -1 and e_idx != -1:
-              clean_methods = """    private JSONArray resolveSongByLyrics(String phrase) {
-                  List<JSONObject> list = new ArrayList<>();
-                  try {
-                      String qEnc = URLEncoder.encode(phrase, "UTF-8");
-                      String lrcUrl = \"""" + p_https + "lrclib" + dt + "net" + sl + "api" + sl + "search?q=" + """\" + qEnc;
-                      String raw = fetchUrl(lrcUrl, 5000, "application/json");
-                      JSONArray items = new JSONArray(raw);
-                      String phraseLow = phrase.toLowerCase().trim();
-                      List<JSONObject> sorted = new ArrayList<>();
-                      for (int i = 0; i < items.length(); i++) sorted.add(items.getJSONObject(i));
-                      sorted.sort((a, b) -> Integer.compare(scoreLrc(a, phraseLow), scoreLrc(b, phraseLow)));
-                      for (int i = 0; i < Math.min(5, sorted.size()); i++) {
-                          JSONObject it = sorted.get(i);
-                          String artist = it.optString("artistName", "").trim();
-                          String title = it.optString("trackName", "").trim();
-                          if (!artist.isEmpty() && !title.isEmpty() && isCleanOriginal(title, artist)) {
-                              JSONObject c = new JSONObject();
-                              c.put("artist", artist);
-                              c.put("title", title);
-                              c.put("via", "LRCLIB");
-                              list.add(c);
-                          }
-                      }
-                  } catch (Exception ignored) {}
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
 
-                  if (list.isEmpty()) {
-                      try {
-                          String qEnc = URLEncoder.encode(phrase, "UTF-8");
-                          String gUrl = \"""" + p_https + "genius" + dt + "com" + sl + "api" + sl + "search" + sl + "multi?per_page=5&q=" + """\" + qEnc;
-                          String rawG = fetchUrl(gUrl, 5000, "application/json");
-                          JSONObject dataG = new JSONObject(rawG);
-                          JSONArray sections = dataG.getJSONObject("response").getJSONArray("sections");
-                          for (int i = 0; i < sections.length(); i++) {
-                              JSONObject sec = sections.getJSONObject(i);
-                              String type = sec.optString("type");
-                              if ("top_hit".equals(type) || "lyric".equals(type) || "song".equals(type)) {
-                                  JSONArray hits = sec.getJSONArray("hits");
-                                  for (int j = 0; j < hits.length(); j++) {
-                                      JSONObject res = hits.getJSONObject(j).getJSONObject("result");
-                                      String title = res.optString("title", "").trim();
-                                      String artist = res.getJSONObject("primary_artist").optString("name", "").trim();
-                                      if (!artist.isEmpty() && !title.isEmpty() && isCleanOriginal(title, artist)) {
-                                          JSONObject c = new JSONObject();
-                                          c.put("artist", artist);
-                                          c.put("title", title);
-                                          c.put("via", "Genius");
-                                          list.add(c);
-                                      }
-                                  }
-                              }
-                          }
-                      } catch (Exception ignored) {}
-                  }
-
-                  JSONArray unique = new JSONArray();
-                  Set<String> seen = new HashSet<>();
-                  for (JSONObject c : list) {
-                      String key = (c.optString("artist") + "-" + c.optString("title")).toLowerCase();
-                      if (!seen.contains(key)) {
-                          seen.add(key);
-                          unique.put(c);
-                          if (unique.length() >= 5) break;
-                      }
-                  }
-                  return unique;
-              }
-
-              private int scoreLrc(JSONObject it, String phraseLow) {
-                  String lyrics = it.optString("plainLyrics", "").toLowerCase();
-                  String tName = it.optString("trackName", "").toLowerCase();
-                  if (lyrics.contains(phraseLow)) return 0;
-                  if (tName.contains(phraseLow)) return 1;
-                  return 2;
-              }
-
-              private List<JSONObject> searchMuzofond(String query) {
-                  List<JSONObject> results = new ArrayList<>();
-                  String d1 = \"""" + p_https + "muzofond" + dt + "fm" + """\";
-                  String d2 = \"""" + p_https + "ru" + dt + "muzofond" + dt + "fm" + """\";
-                  String[] domains = {d1, d2};
-                  try {
-                      String qEnc = URLEncoder.encode(query, "UTF-8").replace("+", "%20");
-                      Pattern itemPat = Pattern.compile("<li[^>]*class=\\"[^\\"]*item[^\\"]*\\"[^>]*>(.*?)</li>", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
-                      Pattern urlPat = Pattern.compile("data-url=\\"([^\\"]+)\\"");
-                      Pattern artistPat = Pattern.compile("class=\\"[^\\"]*artist[^\\"]*\\"[^>]*>(.*?)</", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
-                      Pattern trackPat = Pattern.compile("class=\\"[^\\"]*track[^\\"]*\\"[^>]*>(.*?)</", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
-                      Pattern durPat = Pattern.compile("class=\\"[^\\"]*duration[^\\"]*\\"[^>]*>(.*?)</", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
-                      Pattern altPat = Pattern.compile("title=\\"([^\\"]+)\\"");
-
-                      for (String base : domains) {
-                          try {
-                              String page = fetchUrl(base + "/search/" + qEnc, 5000, "text/html");
-                              Matcher mItem = itemPat.matcher(page);
-                              while (mItem.find()) {
-                                  String block = mItem.group(1);
-                                  Matcher mUrl = urlPat.matcher(block);
-                                  if (!mUrl.find()) continue;
-
-                                  String mp3Url = mUrl.group(1);
-                                  if (mp3Url.startsWith("//")) mp3Url = "https:" + mp3Url;
-                                  else if (mp3Url.startsWith("/")) mp3Url = base + mp3Url;
-
-                                  Matcher mArt = artistPat.matcher(block);
-                                  Matcher mTrk = trackPat.matcher(block);
-                                  Matcher mDur = durPat.matcher(block);
-
-                                  String artist = mArt.find() ? cleanText(mArt.group(1)) : "";
-                                  String title = mTrk.find() ? cleanText(mTrk.group(1)) : "";
-
-                                  if (artist.isEmpty() && title.isEmpty()) {
-                                      Matcher mAlt = altPat.matcher(block);
-                                      String raw = mAlt.find() ? cleanText(mAlt.group(1)) : query;
-                                      if (raw.contains(" - ")) {
-                                          String[] sp = raw.split(" - ", 2);
-                                          artist = sp[0];
-                                          title = sp[1];
-                                      } else {
-                                          artist = query;
-                                          title = raw;
-                                      }
-                                  }
-
-                                  String dur = mDur.find() ? cleanText(mDur.group(1)) : "Полная";
-                                  if (!isCleanOriginal(title, artist)) continue;
-
-                                  JSONObject obj = new JSONObject();
-                                  obj.put("title", title.isEmpty() ? query : title);
-                                  obj.put("artist", artist.isEmpty() ? query : artist);
-                                  obj.put("duration", dur);
-                                  obj.put("source", "Muzofond");
-                                  obj.put("streamUrl", "/api/stream?u=" + URLEncoder.encode(mp3Url, "UTF-8") +
+      - name: Upload BloknotMelomana.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: BloknotMelomana-v3.0-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
