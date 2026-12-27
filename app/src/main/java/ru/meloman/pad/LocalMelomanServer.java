@@ -399,8 +399,57 @@ public class LocalMelomanServer {
         try (InputStream is = conn.getInputStream();
              ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
             byte[] buf = new byte[4096];
-            int n;
+                  int n;
+            while ((n = is.read(buf)) != -1) baos.write(buf, 0, n);
+            return baos.toString("UTF-8");
+        } finally {
+            conn.disconnect();
+        }
+    }
 
-}
+    private boolean isCleanOriginal(String title, String artist) {
+        String combo = (title + " " + artist).toLowerCase();
+        for (String w : BAD_WORDS) {
+            if (combo.contains(w)) return false;
+        }
+        return true;
+    }
+
+    private String cleanText(String s) {
+        return s.replaceAll("<[^>]+>", " ")
+                .replace("&amp;", "&")
+                .replace("&quot;", "\"")
+                .replace("&#039;", "'")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replaceAll("\\s+", " ")
+                .trim();
+    }
+
+    private void sendJson(OutputStream out, String json) throws IOException {
+        byte[] body = json.getBytes(StandardCharsets.UTF_8);
+        String headers = "HTTP/1.1 200 OK\r\n" +
+                "Content-Type: application/json; charset=utf-8\r\n" +
+                "Content-Length: " + body.length + "\r\n" +
+                "Access-Control-Allow-Origin: *\r\n" +
+                "Cache-Control: no-store\r\n\r\n";
+        out.write(headers.getBytes(StandardCharsets.UTF_8));
+        out.write(body);
+        out.flush();
+    }
+
+    private Map<String, String> parseQuery(String query) {
+        Map<String, String> map = new HashMap<>();
+        if (query == null || query.isEmpty()) return map;
+        for (String pair : query.split("&")) {
+            int idx = pair.indexOf('=');
+            try {
+                if (idx > 0) {
+                    map.put(URLDecoder.decode(pair.substring(0, idx), "UTF-8"),
+                            URLDecoder.decode(pair.substring(idx + 1), "UTF-8"));
+                }
+            } catch (Exception ignored) {}
+        }
+        return map;
     }
 }
