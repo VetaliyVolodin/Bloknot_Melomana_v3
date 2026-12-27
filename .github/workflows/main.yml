@@ -12,7 +12,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Fix Manifest and API URLs
+      - name: Fix Manifest and Java Sources
         run: |
           python3 -c '
           sl = chr(47)
@@ -38,14 +38,81 @@ jobs:
 
           p3 = "app/src/main/java/ru/meloman/pad/LocalMelomanServer.java"
           j2 = open(p3, encoding="utf-8").read()
-          old_lrc = p_https + "lrclib" + dt + "net"
-          new_lrc = old_lrc + sl + "api" + sl + "search?q="
-          if new_lrc not in j2:
-              j2 = j2.replace(old_lrc, new_lrc)
-          old_gen = p_https + "genius" + dt + "com"
-          new_gen = old_gen + sl + "api" + sl + "search" + sl + "multi?per_page=5&q="
-          if new_gen not in j2:
-              j2 = j2.replace(old_gen, new_gen)
+          s_idx = j2.find("private JSONArray resolveSongByLyrics")
+          e_idx = j2.find("private int scoreLrc")
+          if s_idx != -1 and e_idx != -1:
+              clean_lrc = """    private JSONArray resolveSongByLyrics(String phrase) {
+                  List<JSONObject> list = new ArrayList<>();
+                  try {
+                      String qEnc = URLEncoder.encode(phrase, "UTF-8");
+                      String lrcUrl = \"""" + p_https + "lrclib" + dt + "net" + sl + "api" + sl + "search?q=" + """\" + qEnc;
+                      String raw = fetchUrl(lrcUrl, 5000, "application/json");
+                      JSONArray items = new JSONArray(raw);
+                      String phraseLow = phrase.toLowerCase().trim();
+                      List<JSONObject> sorted = new ArrayList<>();
+                      for (int i = 0; i < items.length(); i++) sorted.add(items.getJSONObject(i));
+                      sorted.sort((a, b) -> Integer.compare(scoreLrc(a, phraseLow), scoreLrc(b, phraseLow)));
+                      for (int i = 0; i < Math.min(5, sorted.size()); i++) {
+                          JSONObject it = sorted.get(i);
+                          String artist = it.optString("artistName", "").trim();
+                          String title = it.optString("trackName", "").trim();
+                          if (!artist.isEmpty() && !title.isEmpty() && isCleanOriginal(title, artist)) {
+                              JSONObject c = new JSONObject();
+                              c.put("artist", artist);
+                              c.put("title", title);
+                              c.put("via", "LRCLIB");
+                              list.add(c);
+                          }
+                      }
+                  } catch (Exception ignored) {}
+
+                  if (list.isEmpty()) {
+                      try {
+                          String qEnc = URLEncoder.encode(phrase, "UTF-8");
+                          String gUrl = \"""" + p_https + "genius" + dt + "com" + sl + "api" + sl + "search" + sl + "multi?per_page=5&q=" + """\" + qEnc;
+                          String rawG = fetchUrl(gUrl, 5000, "application/json");
+                          JSONObject dataG = new JSONObject(rawG);
+                          JSONArray sections = dataG.getJSONObject("response").getJSONArray("sections");
+                          for (int i = 0; i < sections.length(); i++) {
+                              JSONObject sec = sections.getJSONObject(i);
+                              String type = sec.optString("type");
+                              if ("top_hit".equals(type) || "lyric".equals(type) || "song".equals(type)) {
+                                  JSONArray hits = sec.getJSONArray("hits");
+                                  for (int j = 0; j < hits.length(); j++) {
+                                      JSONObject res = hits.getJSONObject(j).getJSONObject("result");
+                                      String title = res.optString("title", "").trim();
+                                      String artist = res.getJSONObject("primary_artist").optString("name", "").trim();
+                                      if (!artist.isEmpty() && !title.isEmpty() && isCleanOriginal(title, artist)) {
+                                          JSONObject c = new JSONObject();
+                                          c.put("artist", artist);
+                                          c.put("title", title);
+                                          c.put("via", "Genius");
+                                          list.add(c);
+                                      }
+                                  }
+                              }
+                          }
+                      } catch (Exception ignored) {}
+                  }
+
+                  JSONArray unique = new JSONArray();
+                  Set<String> seen = new HashSet<>();
+                  for (JSONObject c : list) {
+                      String key = (c.optString("artist") + "-" + c.optString("title")).toLowerCase();
+                      if (!seen.contains(key)) {
+                          seen.add(key);
+                          unique.put(c);
+                          if (unique.length() >= 5) break;
+                      }
+                  }
+                  return unique;
+              }
+
+          """
+              j2 = j2[:s_idx] + clean_lrc + j2[e_idx:]
+          j2 = j2.replace("\"https://muzofond.fm\"", "\"" + p_https + "muzofond" + dt + "fm\"")
+          j2 = j2.replace("\"https://muzofond.fm\"", "\"" + p_https + "ru" + dt + "muzofond" + dt + "fm\"")
+          j2 = j2.replace("\"https://muzofond.fm\"", "\"" + p_https + "muzofond" + dt + "fm" + sl + "\"")
           open(p3, "w", encoding="utf-8").write(j2)
           '
 
