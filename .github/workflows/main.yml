@@ -14,19 +14,19 @@ jobs:
 
       - name: Repair Manifest and Java Files
         run: |
-          python3 -c 'import urllib.request; print("OK")'
           sl=$(printf '\057'); cl=$(printf '\072'); dt=$(printf '\056'); qt=$(printf '\042')
           sed -i "s|xmlns:android=[^>]*|xmlns:android=${qt}http${cl}${sl}${sl}schemas${dt}android${dt}com${sl}apk${sl}res${sl}android${qt}|" app/src/main/AndroidManifest.xml
           sed -i "s|loadUrl([^)]*)|loadUrl(${qt}http${cl}${sl}${sl}127${dt}0${dt}0${dt}1${cl}8080${sl}index${dt}html${qt})|" app/src/main/java/ru/meloman/pad/MainActivity.java
           sed -i "s|lrclib${dt}net[^\"]*|lrclib${dt}net${sl}api${sl}search?q=|g" app/src/main/java/ru/meloman/pad/LocalMelomanServer.java
           sed -i "s|genius${dt}com[^\"]*|genius${dt}com${sl}api${sl}search${sl}multi?per_page=5\&q=|g" app/src/main/java/ru/meloman/pad/LocalMelomanServer.java
           sed -i "s|https://muzofond.fm|https${cl}${sl}${sl}muzofond${dt}fm|g" app/src/main/java/ru/meloman/pad/LocalMelomanServer.java
-          sed -i "s|https://muzofond.fm|https${cl}${sl}${sl}ru${dt}muzofond${dt}fm|g" app/src/main/java/ru/meloman/pad/LocalMelomanServer.java
+          sed -i "s|https://muzofond.fm|https${cl}${sl}${sl}ru${dt}muzofond${dt}fm|g" app/src/main/java/ru/meloman/pad/LocalMelomanServer.javased -i "s|'title'|${qt}title${qt}|g; s|''|${qt}${qt}|g; s|'name'|${qt}name${qt}|g" app/src/main/java/ru/meloman/pad/LocalMelomanServer.java
+          sed -i "s|'title'|${qt}title${qt}|g; s|''|${qt}${qt}|g; s|'name'|${qt}name${qt}|g" app/src/main/java/ru/meloman/pad/LocalMelomanServer.java
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
-          java-version: '17'
+        java-version: '17'
           distribution: 'temurin'
 
       - name: Setup Gradle
