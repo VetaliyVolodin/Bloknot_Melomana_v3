@@ -14,7 +14,7 @@ jobs:
 
       - name: Fix Manifest and Java Sources
         run: |
-          python3 -c '
+          cat <<'EOF' > fix.py
           sl = chr(47)
           cl = chr(58)
           dt = chr(46)
@@ -39,9 +39,9 @@ jobs:
           p3 = "app/src/main/java/ru/meloman/pad/LocalMelomanServer.java"
           j2 = open(p3, encoding="utf-8").read()
           s_idx = j2.find("private JSONArray resolveSongByLyrics")
-          e_idx = j2.find("private int scoreLrc")
+          e_idx = j2.find("private void handleStream")
           if s_idx != -1 and e_idx != -1:
-              clean_lrc = """    private JSONArray resolveSongByLyrics(String phrase) {
+              clean_methods = """    private JSONArray resolveSongByLyrics(String phrase) {
                   List<JSONObject> list = new ArrayList<>();
                   try {
                       String qEnc = URLEncoder.encode(phrase, "UTF-8");
@@ -108,30 +108,67 @@ jobs:
                   return unique;
               }
 
-          """
-              j2 = j2[:s_idx] + clean_lrc + j2[e_idx:]
-          j2 = j2.replace("\"https://muzofond.fm\"", "\"" + p_https + "muzofond" + dt + "fm\"")
-          j2 = j2.replace("\"https://muzofond.fm\"", "\"" + p_https + "ru" + dt + "muzofond" + dt + "fm\"")
-          j2 = j2.replace("\"https://muzofond.fm\"", "\"" + p_https + "muzofond" + dt + "fm" + sl + "\"")
-          open(p3, "w", encoding="utf-8").write(j2)
-          '
+              private int scoreLrc(JSONObject it, String phraseLow) {
+                  String lyrics = it.optString("plainLyrics", "").toLowerCase();
+                  String tName = it.optString("trackName", "").toLowerCase();
+                  if (lyrics.contains(phraseLow)) return 0;
+                  if (tName.contains(phraseLow)) return 1;
+                  return 2;
+              }
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          java-version: "17"
-          distribution: "temurin"
+              private List<JSONObject> searchMuzofond(String query) {
+                  List<JSONObject> results = new ArrayList<>();
+                  String d1 = \"""" + p_https + "muzofond" + dt + "fm" + """\";
+                  String d2 = \"""" + p_https + "ru" + dt + "muzofond" + dt + "fm" + """\";
+                  String[] domains = {d1, d2};
+                  try {
+                      String qEnc = URLEncoder.encode(query, "UTF-8").replace("+", "%20");
+                      Pattern itemPat = Pattern.compile("<li[^>]*class=\\"[^\\"]*item[^\\"]*\\"[^>]*>(.*?)</li>", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
+                      Pattern urlPat = Pattern.compile("data-url=\\"([^\\"]+)\\"");
+                      Pattern artistPat = Pattern.compile("class=\\"[^\\"]*artist[^\\"]*\\"[^>]*>(.*?)</", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
+                      Pattern trackPat = Pattern.compile("class=\\"[^\\"]*track[^\\"]*\\"[^>]*>(.*?)</", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
+                      Pattern durPat = Pattern.compile("class=\\"[^\\"]*duration[^\\"]*\\"[^>]*>(.*?)</", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
+                      Pattern altPat = Pattern.compile("title=\\"([^\\"]+)\\"");
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: "8.5"
+                      for (String base : domains) {
+                          try {
+                              String page = fetchUrl(base + "/search/" + qEnc, 5000, "text/html");
+                              Matcher mItem = itemPat.matcher(page);
+                              while (mItem.find()) {
+                                  String block = mItem.group(1);
+                                  Matcher mUrl = urlPat.matcher(block);
+                                  if (!mUrl.find()) continue;
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
+                                  String mp3Url = mUrl.group(1);
+                                  if (mp3Url.startsWith("//")) mp3Url = "https:" + mp3Url;
+                                  else if (mp3Url.startsWith("/")) mp3Url = base + mp3Url;
 
-      - name: Upload BloknotMelomana.apk
-        uses: actions/upload-artifact@v4
-        with:
-          name: BloknotMelomana-v3.0-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+                                  Matcher mArt = artistPat.matcher(block);
+                                  Matcher mTrk = trackPat.matcher(block);
+                                  Matcher mDur = durPat.matcher(block);
+
+                                  String artist = mArt.find() ? cleanText(mArt.group(1)) : "";
+                                  String title = mTrk.find() ? cleanText(mTrk.group(1)) : "";
+
+                                  if (artist.isEmpty() && title.isEmpty()) {
+                                      Matcher mAlt = altPat.matcher(block);
+                                      String raw = mAlt.find() ? cleanText(mAlt.group(1)) : query;
+                                      if (raw.contains(" - ")) {
+                                          String[] sp = raw.split(" - ", 2);
+                                          artist = sp[0];
+                                          title = sp[1];
+                                      } else {
+                                          artist = query;
+                                          title = raw;
+                                      }
+                                  }
+
+                                  String dur = mDur.find() ? cleanText(mDur.group(1)) : "Полная";
+                                  if (!isCleanOriginal(title, artist)) continue;
+
+                                  JSONObject obj = new JSONObject();
+                                  obj.put("title", title.isEmpty() ? query : title);
+                                  obj.put("artist", artist.isEmpty() ? query : artist);
+                                  obj.put("duration", dur);
+                                  obj.put("source", "Muzofond");
+                                  obj.put("streamUrl", "/api/stream?u=" + URLEncoder.encode(mp3Url, "UTF-8") +
