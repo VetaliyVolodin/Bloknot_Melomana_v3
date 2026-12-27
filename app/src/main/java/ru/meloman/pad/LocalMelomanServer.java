@@ -198,7 +198,8 @@ public class LocalMelomanServer {
         resp.put("candidates", candidates);
         sendJson(out, resp.toString());
     }
-        private JSONArray resolveSongByLyrics(String phrase) {
+       
+    private JSONArray resolveSongByLyrics(String phrase) {
         List<JSONObject> list = new ArrayList<>();
         try {
             String qEnc = URLEncoder.encode(phrase, "UTF-8");
@@ -207,7 +208,9 @@ public class LocalMelomanServer {
             JSONArray items = new JSONArray(raw);
             String phraseLow = phrase.toLowerCase().trim();
             List<JSONObject> sorted = new ArrayList<>();
-            for (int i = 0; i < items.length(); i++) sorted.add(items.getJSONObject(i));
+            for (int i = 0; i < items.length(); i++) {
+                sorted.add(items.getJSONObject(i));
+            }
             sorted.sort((a, b) -> Integer.compare(scoreLrc(a, phraseLow), scoreLrc(b, phraseLow)));
             for (int i = 0; i < Math.min(5, sorted.size()); i++) {
                 JSONObject it = sorted.get(i);
@@ -263,6 +266,8 @@ public class LocalMelomanServer {
             }
         }
         return unique;
+    }
+
     }
 
     private int scoreLrc(JSONObject it, String phraseLow) {
