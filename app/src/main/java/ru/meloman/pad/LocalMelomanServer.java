@@ -23,8 +23,14 @@ public class LocalMelomanServer {
     private volatile boolean running = false;
     private final ExecutorService pool = Executors.newCachedThreadPool();
 
-    private static final String USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-    private static final String[] BAD_WORDS = {"remix", "ремикс", "cover", "кавер", "karaoke", "караоке", "minus", "минус", "ringtone", "рингтон"};
+    private static final String USER_AGENT =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+    private static final String[] BAD_WORDS = {
+        "remix", "ремикс", "cover", "кавер", "karaoke",
+        "караоке", "minus", "минус", "ringtone", "рингтон"
+    };
 
     public LocalMelomanServer(Context context, int port) {
         this.context = context;
@@ -74,7 +80,9 @@ public class LocalMelomanServer {
         try (InputStream in = socket.getInputStream();
              OutputStream out = socket.getOutputStream()) {
 
-            BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+            BufferedReader reader = new BufferedReader(
+                new InputStreamReader(in, StandardCharsets.UTF_8)
+            );
             String requestLine = reader.readLine();
             if (requestLine == null || requestLine.isEmpty()) return;
 
@@ -83,7 +91,9 @@ public class LocalMelomanServer {
             while ((line = reader.readLine()) != null && !line.isEmpty()) {
                 int idx = line.indexOf(':');
                 if (idx > 0) {
-                    reqHeaders.put(line.substring(0, idx).trim().toLowerCase(), line.substring(idx + 1).trim());
+                    String k = line.substring(0, idx).trim().toLowerCase();
+                    String v = line.substring(idx + 1).trim();
+                    reqHeaders.put(k, v);
                 }
             }
 
@@ -140,7 +150,8 @@ public class LocalMelomanServer {
             out.flush();
         } catch (FileNotFoundException e) {
             String msg = "404 Not Found";
-            String headers = "HTTP/1.1 404 Not Found\r\nContent-Length: " + msg.length() + "\r\n\r\n" + msg;
+            String headers = "HTTP/1.1 404 Not Found\r\nContent-Length: " +
+                    msg.length() + "\r\n\r\n" + msg;
             out.write(headers.getBytes(StandardCharsets.UTF_8));
         }
     }
@@ -158,7 +169,8 @@ public class LocalMelomanServer {
                 candidates = resolveSongByLyrics(q);
                 if (candidates.length() > 0) {
                     matchedSong = candidates.getJSONObject(0);
-                    String exactQ = matchedSong.getString("artist") + " " + matchedSong.getString("title");
+                    String exactQ = matchedSong.getString("artist") + " " +
+                                    matchedSong.getString("title");
                     tracks = searchMuzofond(exactQ);
                 }
                 if (tracks.isEmpty()) {
@@ -186,45 +198,3 @@ public class LocalMelomanServer {
         resp.put("candidates", candidates);
         sendJson(out, resp.toString());
     }
-
-    private JSONArray resolveSongByLyrics(String phrase) {
-        List<JSONObject> list = new ArrayList<>();
-        try {
-            String qEnc = URLEncoder.encode(phrase, "UTF-8");
-            String raw = fetchUrl("https://lrclib.net" + qEnc, 5000, "application/json");
-            JSONArray items = new JSONArray(raw);
-            String phraseLow = phrase.toLowerCase().trim();
-
-            List<JSONObject> sorted = new ArrayList<>();
-            for (int i = 0; i < items.length(); i++) sorted.add(items.getJSONObject(i));
-
-            sorted.sort((a, b) -> Integer.compare(scoreLrc(a, phraseLow), scoreLrc(b, phraseLow)));
-
-            for (int i = 0; i < Math.min(5, sorted.size()); i++) {
-                JSONObject it = sorted.get(i);
-                String artist = it.optString("artistName", "").trim();
-                String title = it.optString("trackName", "").trim();
-                if (!artist.isEmpty() && !title.isEmpty() && isCleanOriginal(title, artist)) {
-                    JSONObject c = new JSONObject();
-                    c.put("artist", artist);
-                    c.put("title", title);
-                    c.put("via", "LRCLIB");
-                    list.add(c);
-                }
-            }
-        } catch (Exception ignored) {}
-
-        if (list.isEmpty()) {
-            try {
-                String qEnc = URLEncoder.encode(phrase, "UTF-8");
-                String rawG = fetchUrl("https://genius.com" + qEnc, 5000, "application/json");
-                JSONObject dataG = new JSONObject(rawG);
-                JSONArray sections = dataG.getJSONObject("response").getJSONArray("sections");
-                for (int i = 0; i < sections.length(); i++) {
-                    JSONObject sec = sections.getJSONObject(i);
-                    String type = sec.optString("type");
-                    if ("top_hit".equals(type) || "lyric".equals(type) || "song".equals(type)) {
-                        JSONArray hits = sec.getJSONArray("hits");
-                        for (int j = 0; j < hits.length(); j++) {
-                            JSONObject res = hits.getJSONObject(j).getJSONObject("result");
-                            String title = res.optString("title", "").trim();
