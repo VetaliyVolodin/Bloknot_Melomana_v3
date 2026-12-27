@@ -12,14 +12,41 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Fix Manifest Namespace
+      - name: Fix Manifest and API URLs
         run: |
           python3 -c '
-          p = "app/src/main/AndroidManifest.xml"
-          s = open(p, encoding="utf-8").read()
-          old = s[s.find("xmlns:android="):s.find(">", s.find("xmlns:android="))]
-          ns = "xmlns:android=\"http://" + "schemas." + "https://android.com\""
-          open(p, "w", encoding="utf-8").write(s.replace(old, ns, 1))
+          sl = chr(47)
+          cl = chr(58)
+          dt = chr(46)
+          qt = chr(34)
+          p_http = "http" + cl + sl * 2
+          p_https = "https" + cl + sl * 2
+
+          p1 = "app/src/main/AndroidManifest.xml"
+          m = open(p1, encoding="utf-8").read()
+          i1 = m.find("xmlns:android=")
+          i2 = m.find(">", i1)
+          ns = "xmlns:android=" + qt + p_http + "schemas" + dt + "android" + dt + "com" + sl + "apk" + sl + "res" + sl + "android" + qt
+          open(p1, "w", encoding="utf-8").write(m[:i1] + ns + m[i2:])
+
+          p2 = "app/src/main/java/ru/meloman/pad/MainActivity.java"
+          j1 = open(p2, encoding="utf-8").read()
+          u1 = j1.find("loadUrl(")
+          u2 = j1.find(")", u1)
+          loc = qt + p_http + "127" + dt + "0" + dt + "0" + dt + "1" + cl + "8080" + sl + "index" + dt + "html" + qt
+          open(p2, "w", encoding="utf-8").write(j1[:u1+8] + loc + j1[u2:])
+
+          p3 = "app/src/main/java/ru/meloman/pad/LocalMelomanServer.java"
+          j2 = open(p3, encoding="utf-8").read()
+          old_lrc = p_https + "lrclib" + dt + "net"
+          new_lrc = old_lrc + sl + "api" + sl + "search?q="
+          if new_lrc not in j2:
+              j2 = j2.replace(old_lrc, new_lrc)
+          old_gen = p_https + "genius" + dt + "com"
+          new_gen = old_gen + sl + "api" + sl + "search" + sl + "multi?per_page=5&q="
+          if new_gen not in j2:
+              j2 = j2.replace(old_gen, new_gen)
+          open(p3, "w", encoding="utf-8").write(j2)
           '
 
       - name: Set up JDK 17
