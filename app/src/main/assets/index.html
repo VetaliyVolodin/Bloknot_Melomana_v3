@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Блокнот меломана v3.0</title>
+  <style>
+    /* === [НАЧАЛО МОДУЛЯ: СТИЛИ И ТЕМА] === */
+    :root {
+      --bg: #0f1117;
+      --card: #181c26;
+      --card-2: #212634;
+      --border: #2d3446;
+      --text: #f3f5f9;
+      --muted: #98a2b3;
+      --accent: #6366f1;
+      --accent-2: #818cf8;
+      --success: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 145px;
+    }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(15,17,23,0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    header h1 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+    .badge-ver {
+      font-size: 11px; background: rgba(16,185,129,0.18); color: var(--success);
+      border: 1px solid rgba(16,185,129,0.4); padding: 2px 7px; border-radius: 999px;
+    }
+    .status-pill {
+      font-size: 11px; padding: 3px 9px; border-radius: 999px;
+      background: rgba(245,158,11,0.15); color: var(--warn);
+      border: 1px solid rgba(245,158,11,0.35);
+    }
+    .status-pill.online {
+      background: rgba(16,185,129,0.15); color: var(--success);
+      border-color: rgba(16,185,129,0.4);
+    }
+    .container { max-width: 680px; margin: 0 auto; padding: 14px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px; margin-bottom: 14px;
+    }
+    .mic-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 6px 0 14px; }
+    .mic-btn {
+      width: 78px; height: 78px; border-radius: 50%; border: none;
+      background: linear-gradient(135deg, var(--accent), #4f46e5);
+      color: #fff; font-size: 32px; cursor: pointer;
+      box-shadow: 0 8px 24px rgba(99,102,241,0.4);
+      transition: transform 0.15s;
+    }
+    .mic-btn:active { transform: scale(0.94); }
+    .mic-btn.listening {
+      background: linear-gradient(135deg, var(--danger), #dc2626);
+      animation: pulse 1.2s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(239,68,68,0.6); }
+      70% { box-shadow: 0 0 0 16px rgba(239,68,68,0); }
+      100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); }
+    }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    input[type="text"], textarea, select {
+      width: 100%; background: var(--card-2); border: 1px solid var(--border);
+      color: var(--text); border-radius: 11px; padding: 11px 12px;
+      font-size: 15px; outline: none; margin-bottom: 10px;
+    }
+    input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+    .row-flex { display: flex; gap: 8px; align-items: center; }
+    .btn-primary {
+      background: var(--accent); color: #fff; border: none; border-radius: 11px;
+      padding: 11px 16px; font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    .btn-secondary {
+      background: var(--card-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 11px; padding: 10px 12px; font-size: 13px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .chip {
+      padding: 6px 12px; border-radius: 999px; font-size: 12px;
+      background: var(--card-2); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+    }
+    .chip.active { background: rgba(99,102,241,0.25); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .track-item {
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px; margin-bottom: 9px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .track-item.playing-now {
+      border-color: var(--success);
+      background: rgba(16,185,129,0.08);
+    }
+    .badge-full {
+      font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      background: rgba(16,185,129,0.18); color: var(--success); border: 1px solid rgba(16,185,129,0.4);
+    }
+    .badge-30 {
+      font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      background: rgba(245,158,11,0.16); color: var(--warn); border: 1px solid rgba(245,158,11,0.35);
+    }
+    .portal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .portal-btn {
+      text-decoration: none; text-align: center; padding: 9px 10px; border-radius: 10px;
+      font-size: 12px; font-weight: 600; background: #141821; border: 1px solid var(--border); color: var(--text);
+    }
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+      background: var(--card); border-top: 1px solid var(--border);
+      display: flex; height: 56px;
+    }
+    .nav-btn {
+      flex: 1; background: none; border: none; color: var(--muted);
+      font-size: 12px; font-weight: 600; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    }
+    .nav-btn.active { color: var(--accent-2); }
+    .mini-player {
+      position: fixed; bottom: 56px; left: 0; right: 0; z-index: 25;
+      background: #141822; border-top: 1px solid var(--border);
+      padding: 8px 14px; display: none; flex-direction: column; gap: 6px;
+    }
+    .mini-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .mini-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mini-sub { font-size: 11px; color: var(--accent-2); }
+    .progress-bar { width: 100%; accent-color: var(--accent); height: 4px; cursor: pointer; }
+    .toast {
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+      background: #1f2937; color: #fff; border: 1px solid var(--border);
+      padding: 9px 16px; border-radius: 999px; font-size: 13px; z-index: 60;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s;
+    }
+    .toast.show { opacity: 1; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 50;
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto;
+    }
+    .lyrics-match-box {
+      background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.4);
+      border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; display: none;
+    }
+    /* === [КОНЕЦ МОДУЛЯ: СТИЛИ И ТЕМА] === */
+  </style>
+</head>
+<body>
+
+  <!-- === [НАЧАЛО МОДУЛЯ: ШАПКА И НАВИГАЦИЯ] === -->
+  <header>
+    <h1>🎧 Блокнот <span class="badge-ver">v3.0</span></h1>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <span id="serverBadge" class="status-pill">🟡 Проверка сервера...</span>
+      <span id="countBadge" class="status-pill online">0 треков</span>
+    </div>
+  </header>
+  <!-- === [КОНЕЦ МОДУЛЯ: ШАПКА И НАВИГАЦИЯ] === -->
+
+  <div class="container">
+    <!-- === [НАЧАЛО МОДУЛЯ: ЭКРАН ПОИСКА И ДОБАВЛЕНИЯ] === -->
+    <div id="tabAdd">
+      <div class="card">
+        <div class="mic-wrap">
+          <button id="btnMic" class="mic-btn" type="button" title="Голосовой поиск">🎤</button>
+          <div id="micStatus" style="font-size:12px; color:var(--muted); text-align:center;">Скажите: «Исполнитель — Песня» или строчку из припева</div>
+        </div>
+
+        <div class="chips" id="searchModeChips" style="margin-bottom:8px;">
+          <div class="chip active" data-mode="exact">🎯 Исполнитель и песня</div>
+          <div class="chip" data-mode="lyrics">📝 По словам из песни (без автора)</div>
+        </div>
+
+        <label for="rawQuery" id="queryLabel">Запрос (например: София Ротару Луна)</label>
+        <div class="row-flex">
+          <input type="text" id="rawQuery" placeholder="Певец и название песни..." style="margin:0; flex:1;" />
+          <button type="button" id="btnSmartFind" class="btn-primary">Найти</button>
+        </div>
+
+        <div id="searchResultsBox" style="display:none; margin-top:14px;">
+          <div id="lyricsMatchBox" class="lyrics-match-box"></div>
+          <div id="searchModeHint" style="font-size:12px; margin-bottom:8px; color:var(--success);"></div>
+          <div id="resultsList"></div>
+
+          <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
+            <div style="font-size:11px; color:var(--muted); margin-bottom:6px;">Резервный переход на порталы и в соцсети:</div>
+            <div class="portal-grid">
+              <a id="linkZaycev" href="#" target="_blank" rel="noopener" class="portal-btn">🐰 Zaycev.net</a>
+              <a id="linkMuzofond" href="#" target="_blank" rel="noopener" class="portal-btn">🎶 Muzofond</a>
+              <a id="linkVk" href="#" target="_blank" rel="noopener" class="portal-btn">🎵 ВК Музыка</a>
+              <a id="linkOk" href="#" target="_blank" rel="noopener" class="portal-btn">🟠 ОК Музыка</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="saveCardBox">
+        <div style="font-size:13px; font-weight:700; margin-bottom:10px; color:var(--accent-2);">КАРТОЧКА ТРЕКА ДЛЯ КОЛЛЕКЦИИ</div>
+
+        <label for="inArtist">Исполнитель</label>
+        <input type="text" id="inArtist" placeholder="Заполнится автоматически" />
+
+        <label for="inTitle">Название трека</label>
+        <input type="text" id="inTitle" placeholder="Заполнится автоматически" />
+
+        <label>Качество / Битрейт</label>
+        <div class="chips" id="chipsQuality">
+          <div class="chip" data-val="128 kbps">128 kbps</div>
+          <div class="chip active" data-val="320 kbps">320 kbps</div>
+          <div class="chip" data-val="FLAC / Lossless">FLAC / Lossless</div>
+        </div>
+
+        <label for="inUrl">Поток / Ссылка на полную версию (подставляется автоматически из поиска)</label>
+        <input type="text" id="inUrl" placeholder="/api/stream?... или ссылка" />
+
+        <label for="inFile">Или прикрепить локальный аудиофайл (для офлайн-работы без сервера)</label>
+        <input type="file" id="inFile" accept="audio/*" style="font-size:13px; color:var(--muted); margin-bottom:10px;" />
+
+        <label for="inNote">Личная заметка (настроение, концерт, версия)</label>
+        <textarea id="inNote" rows="2" placeholder="Например: полная студийная версия, отличный звук"></textarea>
+
+        <button type="button" id="btnSaveTrack" class="btn-primary" style="width:100%; padding:13px;">💾 Сохранить полный трек в коллекцию</button>
+      </div>
+    </div>
+    <!-- === [КОНЕЦ МОДУЛЯ: ЭКРАН ПОИСКА И ДОБАВЛЕНИЯ] === -->
+
+    <!-- === [НАЧАЛО МОДУЛЯ: ЭКРАН КОЛЛЕКЦИИ] === -->
+    <div id="tabList" style="display:none;">
+      <div class="card">
+        <div class="row-flex" style="margin-bottom:10px;">
+          <input type="text" id="searchLib" placeholder="🔍 Поиск по моей коллекции..." style="margin:0; flex:1;" />
+          <button type="button" id="btnPlayAll" class="btn-primary" style="white-space:nowrap;">▶️ Играть всё</button>
+        </div>
+        <div class="row-flex" style="margin-bottom:12px;">
+          <button type="button" id="btnExport" class="btn-secondary" style="flex:1;">📤 Экспорт JSON</button>
+          <button type="button" id="btnImport" class="btn-secondary" style="flex:1;">📥 Импорт JSON</button>
+          <input type="file" id="importFile" accept=".json" style="display:none;" />
+        </div>
+        <div id="libList"></div>
+      </div>
+    </div>
+    <!-- === [КОНЕЦ МОДУЛЯ: ЭКРАН КОЛЛЕКЦИИ] === -->
+  </div>
+
+  <!-- === [НАЧАЛО МОДУЛЯ: МОДАЛЬНОЕ ОКНО РЕДАКТИРОВАНИЯ КАРТОЧКИ] === -->
+  <div id="editModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <div style="font-size:15px; font-weight:700; color:var(--accent-2);">✏️ Редактировать карточку</div>
+        <button type="button" id="btnCloseEdit" class="btn-secondary" style="padding:5px 10px;">✕</button>
+      </div>
+      <input type="hidden" id="editId" />
+      <label for="editArtist">Исполнитель</label>
+      <input type="text" id="editArtist" />
+      <label for="editTitle">Название трека</label>
+      <input type="text" id="editTitle" />
+      <label for="editQuality">Качество / Битрейт</label>
+      <select id="editQuality">
+        <option value="128 kbps">128 kbps</option>
+        <option value="320 kbps">320 kbps</option>
+        <option value="FLAC / Lossless">FLAC / Lossless</option>
+      </select>
+      <label for="editUrl">Ссылка / Поток</label>
+      <input type="text" id="editUrl" />
+      <label for="editFile">Заменить или прикрепить локальный MP3 / FLAC файл</label>
+      <input type="file" id="editFile" accept="audio/*" style="font-size:13px; color:var(--muted); margin-bottom:10px;" />
+      <label for="editNote">Заметка</label>
+      <textarea id="editNote" rows="2"></textarea>
+      <div class="row-flex" style="margin-top:6px;">
+        <button type="button" id="btnCancelEdit" class="btn-secondary" style="flex:1;">Отмена</button>
+        <button type="button" id="btnApplyEdit" class="btn-primary" style="flex:1;">💾 Сохранить изменения</button>
+      </div>
+    </div>
+  </div>
+  <!-- === [КОНЕЦ МОДУЛЯ: МОДАЛЬНОЕ ОКНО РЕДАКТИРОВАНИЯ КАРТОЧКИ] === -->
+
+  <!-- === [НАЧАЛО МОДУЛЯ: МИНИ-ПЛЕЕР С НЕПРЕРЫВНЫМ ПЛЕЙЛИСТОМ] === -->
+  <div id="miniPlayer" class="mini-player">
+    <div class="mini-top">
+      <div style="min-width:0; flex:1;">
+        <div id="mpTitle" class="mini-title">Трек не выбран</div>
+        <div id="mpTime" class="mini-sub">0:00 / 0:00</div>
+      </div>
+      <div class="row-flex">
+        <button type="button" id="mpLoopMode" class="btn-secondary" style="padding:6px 9px; font-size:12px;" title="Режим автопереключения">🔁 Подряд</button>
+        <button type="button" id="mpPrev" class="btn-secondary" style="padding:6px 10px;">⏮</button>
+        <button type="button" id="mpPlay" class="btn-primary" style="padding:6px 12px;">⏸</button>
+        <button type="button" id="mpNext" class="btn-secondary" style="padding:6px 10px;">⏭</button>
+      </div>
+    </div>
+    <input type="range" id="mpSeek" class="progress-bar" min="0" max="100" value="0" />
+    <audio id="audioEl" preload="auto"></audio>
+  </div>
+  <!-- === [КОНЕЦ МОДУЛЯ: МИНИ-ПЛЕЕР С НЕПРЕРЫВНЫМ ПЛЕЙЛИСТОМ] === -->
+
+  <nav class="bottom-nav">
+    <button type="button" class="nav-btn active" data-tab="tabAdd"><span>🎙️</span><span>Поиск и отбор</span></button>
+    <button type="button" class="nav-btn" data-tab="tabList"><span>🎵</span><span>Моя коллекция</span></button>
+  </nav>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // === [НАЧАЛО МОДУЛЯ: УТИЛИТЫ И СОСТОЯНИЕ] ===
+    let db = null;
+    let allTracks = [];
+    let currentIndex = -1;
+    let currentPlayingId = null;
+    let isPythonOnline = false;
+    let selectedQuality = '320 kbps';
+    let searchMode = 'exact';
+    let lastSearchResults = [];
+    let savedLyricsPhrase = '';
+    let savedLyricsCandidates = [];
+    let activeCandidateKey = '';
+    // Режимы автопереключения: 'playlist' (подряд по коллекции), 'one' (повтор текущего), 'off' (остановка после трека)
+    let playMode = 'playlist';
+
+    const toastEl = document.getElementById('toast');
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      setTimeout(() => toastEl.classList.remove('show'), 2600);
+    }
+
+    function fmtTime(sec) {
+      if (!isFinite(sec) || sec < 0) return '0:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    async function checkLocalServer() {
+      const badge = document.getElementById('serverBadge');
+      try {
+        const res = await fetch('/api/ping', { cache: 'no-store' });
+        const data = await res.json();
+        if (data && data.ok) {
+          isPythonOnline = true;
+          badge.textContent = '🟢 Полные MP3 (Python)';
+          badge.classList.add('online');
+          return;
+        }
+      } catch (e) {}
+      isPythonOnline = false;
+      badge.textContent = '🟡 Только 30с (без server.py)';
+      badge.classList.remove('online');
+    }
+    checkLocalServer();
+    // === [КОНЕЦ МОДУЛЯ: УТИЛИТЫ И СОСТОЯНИЕ] ===
+
+    // === [НАЧАЛО МОДУЛЯ: БАЗА ДАННЫХ INDEXEDDB] ===
+    function initDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open('MelomanPadDB_v2', 1);
+        req.onupgradeneeded = (e) => {
+          const d = e.target.result;
+          if (!d.objectStoreNames.contains('tracks')) {
+            d.createObjectStore('tracks', { keyPath: 'id', autoIncrement: true });
+          }
+        };
+        req.onsuccess = (e) => { db = e.target.result; resolve(); };
+        req.onerror = (e) => reject(e);
+      });
+    }
+
+    function loadTracks() {
+      return new Promise((resolve) => {
+        const tx = db.transaction('tracks', 'readonly');
+        const store = tx.objectStore('tracks');
+        const req = store.getAll();
+        req.onsuccess = () => {
+          allTracks = (req.result || []).reverse();
+          document.getElementById('countBadge').textContent = `${allTracks.length} треков`;
+          renderLibrary();
+          resolve();
+        };
+      });
+    }
+    // === [КОНЕЦ МОДУЛЯ: БАЗА ДАННЫХ INDEXEDDB] ===
+
+    // === [НАЧАЛО МОДУЛЯ: ГОЛОСОВОЙ ВВОД] ===
+    const btnMic = document.getElementById('btnMic');
+    const micStatus = document.getElementById('micStatus');
+    const rawQuery = document.getElementById('rawQuery');
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+
+    if (SpeechRec) {
+      recognition = new SpeechRec();
+      recognition.lang = 'ru-RU';
+      recognition.interimResults = false;
+      recognition.onstart = () => {
+        btnMic.classList.add('listening');
+        micStatus.textContent = 'Слушаю... Назовите песню или строчку из припева';
+      };
+      recognition.onend = () => {
+        btnMic.classList.remove('listening');
+      };
+      recognition.onresult = (event) => {
+        const text = event.results[0][0].transcript;
+        rawQuery.value = text;
+        micStatus.textContent = `Распознано: «${text}»`;
+        runFullSearch(text);
+      };
+      recognition.onerror = (e) => {
+        btnMic.classList.remove('listening');
+        micStatus.textContent = 'Ошибка микрофона: ' + e.error;
+      };
+      btnMic.addEventListener('click', () => {
+        try { recognition.start(); } catch (e) {}
+      });
+    } else {
+      micStatus.textContent = 'Голосовой ввод не поддерживается браузером';
+    }
+    // === [КОНЕЦ МОДУЛЯ: ГОЛОСОВОЙ ВВОД] ===
+
+    // === [НАЧАЛО МОДУЛЯ: УМНЫЙ ПОИСК ПО НАЗВАНИЮ И ПО ТЕКСТУ ПЕСНИ] ===
+    document.querySelectorAll('#searchModeChips .chip').forEach(ch => {
+      ch.addEventListener('click', () => {
+        document.querySelectorAll('#searchModeChips .chip').forEach(c => c.classList.remove('active'));
+        ch.classList.add('active');
+        searchMode = ch.dataset.mode;
+        const lbl = document.getElementById('queryLabel');
+        if (searchMode === 'lyrics') {
+          lbl.textContent = 'Строчка из песни (программа сама определит автора и название)';
+          rawQuery.placeholder = 'Например: только этого мало или белый теплоход';
+        } else {
+          lbl.textContent = 'Запрос (например: София Ротару Луна)';
+          rawQuery.placeholder = 'Певец и название песни...';
+        }
+      });
+    });
+
+    function updatePortalLinks(query) {
+      const enc = encodeURIComponent(query);
+      document.getElementById('linkZaycev').href = `https://zaycev.net/search.html?query_search=${enc}`;
+      document.getElementById('linkMuzofond').href = `https://muzofond.fm/search/${enc}`;
+      document.getElementById('linkVk').href = `https://vk.com/audio?q=${enc}`;
+      document.getElementById('linkOk').href = `https://ok.ru/music/search/${enc}`;
+    }
+
+    function searchDeezerFallback(query) {
+      return new Promise((resolve) => {
+        const cbName = 'dzCb_' + Date.now();
+        const script = document.createElement('script');
+        const timer = setTimeout(() => { delete window[cbName]; script.remove(); resolve([]); }, 4000);
+        window[cbName] = (data) => {
+          clearTimeout(timer);
+          delete window[cbName];
+          script.remove();
+          const list = (data && data.data ? data.data : []).slice(0, 5).map(item => ({
+            title: item.title,
+            artist: item.artist ? item.artist.name : query,
+            duration: '30 СЕК',
+            source: 'Deezer Preview',
+            streamUrl: item.preview,
+            isFull: false
+          }));
+          resolve(list);
+        };
+        script.src = `https://api.deezer.com/search?q=${encodeURIComponent(query)}&output=jsonp&callback=${cbName}`;
+        document.body.appendChild(script);
+      });
+    }
+
+    function renderLyricsPanel() {
+      const matchBox = document.getElementById('lyricsMatchBox');
+      if (!savedLyricsPhrase) {
+        matchBox.style.display = 'none';
+        return;
+      }
+      matchBox.style.display = 'block';
+
+      if (savedLyricsCandidates.length > 0) {
+        const chipsHtml = savedLyricsCandidates.map((c, i) => {
+          const key = `${c.artist}—${c.title}`;
+          const isAct = key === activeCandidateKey ? 'active' : '';
+          return `<div class="chip ${isAct}" onclick="selectLyricsCandidate(${i})">${c.artist} — ${c.title}</div>`;
+        }).join('');
+
+        matchBox.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+            <div style="font-size:12px; color:var(--accent-2); font-weight:700;">🎯 Совпадения по фразе «${savedLyricsPhrase}» (нажимайте для выбора):</div>
+            <button type="button" class="btn-secondary" style="padding:4px 9px; font-size:11px; white-space:nowrap;" onclick="restoreLyricsQuery()">↩️ К фразе</button>
+          </div>
+          <div class="chips" style="margin-bottom:0;">${chipsHtml}</div>
+        `;
+      } else {
+        matchBox.innerHTML = `
+          <div style="font-size:12px; color:var(--warn); margin-bottom:6px;">Не удалось автоматически сопоставить фразу «${savedLyricsPhrase}». Уточните автора в 1 клик:</div>
+          <div class="row-flex">
+            <a href="https://ya.ru/search/?text=${encodeURIComponent('текст песни ' + savedLyricsPhrase)}" target="_blank" rel="noopener" class="btn-secondary" style="flex:1; text-decoration:none;">🔍 Найти автора в Яндексе</a>
+            <a href="https://www.google.com/search?q=${encodeURIComponent('кто поет песню ' + savedLyricsPhrase)}" target="_blank" rel="noopener" class="btn-secondary" style="flex:1; text-decoration:none;">🌐 В Google</a>
+          </div>
+        `;
+      }
+    }
+
+    window.selectLyricsCandidate = function(idx) {
+      const c = savedLyricsCandidates[idx];
+      if (!c) return;
+      activeCandidateKey = `${c.artist}—${c.title}`;
+      renderLyricsPanel();
+      const exact = `${c.artist} ${c.title}`;
+      rawQuery.value = exact;
+      runFullSearch(exact, 'exact', true);
+    };
+
+    window.restoreLyricsQuery = function() {
+      if (!savedLyricsPhrase) return;
+      rawQuery.value = savedLyricsPhrase;
+      rawQuery.focus();
+      showToast('Исходная фраза возвращена в строку поиска');
+    };
+
+    async function runFullSearch(queryText, forceMode = null, keepLyricsPanel = false) {
+      const q = queryText.trim();
+      const activeMode = forceMode || searchMode;
+      if (!q) {
+        showToast('Введите запрос или строчку из песни');
+        return;
+      }
+
+      if (!keepLyricsPanel) {
+        if (activeMode === 'lyrics') {
+          savedLyricsPhrase = q;
+          savedLyricsCandidates = [];
+          activeCandidateKey = '';
+        } else {
+          savedLyricsPhrase = '';
+          savedLyricsCandidates = [];
+          activeCandidateKey = '';
+        }
+      }
+
+      const box = document.getElementById('searchResultsBox');
+      const hint = document.getElementById('searchModeHint');
+      const listEl = document.getElementById('resultsList');
+      box.style.display = 'block';
+      if (!keepLyricsPanel) {
+        document.getElementById('lyricsMatchBox').style.display = 'none';
+      }
+      hint.style.color = 'var(--muted)';
+      hint.textContent = activeMode === 'lyrics'
+        ? '⏳ Определяю автора и песню по тексту, затем ищу полный MP3...'
+        : '⏳ Ищу полную версию студийного качества...';
+      listEl.innerHTML = '';
+      updatePortalLinks(q);
+
+      let results = [];
+      let matchedSong = null;
+
+      if (isPythonOnline) {
+        try {
+          const ctrl = new AbortController();
+          const tId = setTimeout(() => ctrl.abort(), 11000);
+          const resp = await fetch(`/api/search?q=${encodeURIComponent(q)}&mode=${encodeURIComponent(activeMode)}`, { signal: ctrl.signal });
+          clearTimeout(tId);
+          const data = await resp.json();
+          if (data) {
+            matchedSong = data.matchedSong || null;
+            if (activeMode === 'lyrics') {
+              savedLyricsCandidates = Array.isArray(data.candidates) ? data.candidates : [];
+              if (matchedSong) {
+                activeCandidateKey = `${matchedSong.artist}—${matchedSong.title}`;
+              }
+            }
+            if (Array.isArray(data.tracks) && data.tracks.length > 0) {
+              results = data.tracks.map(t => ({ ...t, isFull: true }));
+            }
+          }
+        } catch (e) {}
+      }
+
+      if (activeMode === 'lyrics' || keepLyricsPanel) {
+        renderLyricsPanel();
+        if (matchedSong) {
+          updatePortalLinks(`${matchedSong.artist} ${matchedSong.title}`);
+        }
+      }
+
+      if (results.length > 0) {
+        hint.style.color = 'var(--success)';
+        hint.textContent = `✅ Найдено полных треков (${results.length}) — воспроизводится целиком:`;
+      } else {
+        const fallbackQuery = matchedSong ? `${matchedSong.artist} ${matchedSong.title}` : q;
+        results = await searchDeezerFallback(fallbackQuery);
+        hint.style.color = 'var(--warn)';
+        hint.textContent = '🟡 Полный поток не найден, запущено 30-сек превью (используйте кнопки ниже):';
+      }
+
+      lastSearchResults = results;
+
+      if (results.length === 0) {
+        listEl.innerHTML = '<div style="font-size:13px; color:var(--muted);">Ничего не найдено. Попробуйте выбрать другой вариант выше или изменить фразу.</div>';
+        return;
+      }
+
+      listEl.innerHTML = results.map((t, idx) => `
+        <div class="track-item">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+            <div>
+              <div style="font-weight:700; font-size:14px;">${t.title}</div>
+              <div style="font-size:12px; color:var(--muted);">${t.artist} • ${t.source}</div>
+            </div>
+            <span class="${t.isFull ? 'badge-full' : 'badge-30'}">${t.isFull ? 'ПОЛНАЯ • ' + t.duration : '30 СЕК'}</span>
+          </div>
+          <div class="row-flex" style="margin-top:9px;">
+            <button type="button" class="btn-secondary" style="flex:1;" onclick="playSearchItem(${idx})">▶️ Слушать целиком</button>
+            <button type="button" class="btn-primary" style="flex:1;" onclick="fillCardFromSearch(${idx})">✅ В карточку</button>
+            ${t.isFull ? `<a href="${t.streamUrl}" download="${t.artist} - ${t.title}.mp3" class="btn-secondary" title="Скачать MP3" style="text-decoration:none;">⬇️</a>` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      playSearchItem(0);
+      fillCardFromSearch(0, false);
+    }
+
+    window.playSearchItem = function(idx) {
+      const t = lastSearchResults[idx];
+      if (!t) return;
+      currentIndex = -1;
+      currentPlayingId = null;
+      renderLibrary();
+      updatePortalLinks(`${t.artist} ${t.title}`);
+      startAudio(t.streamUrl, `${t.artist} — ${t.title}`);
+    };
+
+    window.fillCardFromSearch = function(idx, notify = true) {
+      const t = lastSearchResults[idx];
+      if (!t) return;
+      document.getElementById('inArtist').value = t.artist;
+      document.getElementById('inTitle').value = t.title;
+      document.getElementById('inUrl').value = t.isFull ? t.streamUrl : `https://muzofond.fm/search/${encodeURIComponent(t.artist + ' ' + t.title)}`;
+      if (notify) {
+        document.getElementById('saveCardBox').scrollIntoView({ behavior: 'smooth' });
+        showToast('Данные перенесены в карточку сохранения');
+      }
+    };
+
+    document.getElementById('btnSmartFind').addEventListener('click', () => runFullSearch(rawQuery.value));
+    rawQuery.addEventListener('keydown', (e) => { if (e.key === 'Enter') runFullSearch(rawQuery.value); });
+    // === [КОНЕЦ МОДУЛЯ: УМНЫЙ ПОИСК ПО НАЗВАНИЮ И ПО ТЕКСТУ ПЕСНИ] ===
+
+    // === [НАЧАЛО МОДУЛЯ: СОХРАНЕНИЕ, РЕДАКТИРОВАНИЕ И КОЛЛЕКЦИЯ] ===
+    document.querySelectorAll('#chipsQuality .chip').forEach(ch => {
+      ch.addEventListener('click', () => {
+        document.querySelectorAll('#chipsQuality .chip').forEach(c => c.classList.remove('active'));
+        ch.classList.add('active');
+        selectedQuality = ch.dataset.val;
+      });
+    });
+
+    document.getElementById('inFile').addEventListener('change', (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const base = f.name.replace(/\.[^.]+$/, '');
+      if (base.includes(' - ') || base.includes(' — ')) {
+        const parts = base.split(/\s[-—]\s/);
+        if (!document.getElementById('inArtist').value) document.getElementById('inArtist').value = parts[0].trim();
+        if (!document.getElementById('inTitle').value) document.getElementById('inTitle').value = parts.slice(1).join(' - ').trim();
+      } else if (!document.getElementById('inTitle').value) {
+        document.getElementById('inTitle').value = base;
+      }
+      showToast(`Выбран файл: ${f.name}`);
+    });
+
+    document.getElementById('btnSaveTrack').addEventListener('click', () => {
+      const artist = document.getElementById('inArtist').value.trim();
+      const title = document.getElementById('inTitle').value.trim();
+      const url = document.getElementById('inUrl').value.trim();
+      const note = document.getElementById('inNote').value.trim();
+      const fileInput = document.getElementById('inFile');
+      const file = fileInput.files[0] || null;
+
+      if (!artist && !title) {
+        showToast('Укажите исполнителя или название трека');
+        return;
+      }
+
+      const item = {
+        artist: artist || 'Неизвестный исполнитель',
+        title: title || 'Без названия',
+        quality: selectedQuality,
+        url,
+        note,
+        fileBlob: file,
+        fileName: file ? file.name : '',
+        createdAt: new Date().toISOString()
+      };
+
+      const tx = db.transaction('tracks', 'readwrite');
+      tx.objectStore('tracks').add(item);
+      tx.oncomplete = () => {
+        document.getElementById('inArtist').value = '';
+        document.getElementById('inTitle').value = '';
+        document.getElementById('inUrl').value = '';
+        document.getElementById('inNote').value = '';
+        fileInput.value = '';
+        showToast('✅ Полный трек сохранён в коллекцию');
+        loadTracks();
+      };
+    });
+
+    function isTrackPlayable(t) {
+      return Boolean(t && (t.fileBlob || (t.url && t.url.startsWith('/api/stream'))));
+    }
+
+    function renderLibrary() {
+      const q = document.getElementById('searchLib').value.trim().toLowerCase();
+      const listEl = document.getElementById('libList');
+      const filtered = allTracks.filter(t =>
+        `${t.artist} ${t.title} ${t.note}`.toLowerCase().includes(q)
+      );
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div style="text-align:center; color:var(--muted); padding:20px;">Коллекция пока пуста</div>';
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((t) => {
+        const realIdx = allTracks.findIndex(x => x.id === t.id);
+        const enc = encodeURIComponent(`${t.artist} ${t.title}`);
+        const hasPlayable = isTrackPlayable(t);
+        const isCurrent = t.id === currentPlayingId;
+        return `
+          <div class="track-item ${isCurrent ? 'playing-now' : ''}">
+            <div style="display:flex; justify-content:space-between; gap:8px;">
+              <div>
+                <div style="font-weight:700; font-size:15px;">${isCurrent ? '🔊 ' : ''}${t.title}</div>
+                <div style="font-size:13px; color:var(--accent-2);">${t.artist}</div>
+              </div>
+              <span class="badge-full">${t.fileBlob ? '📁 ФАЙЛ' : t.quality}</span>
+            </div>
+            ${t.note ? `<div style="font-size:12px; color:var(--muted); margin-top:6px;">📝 ${t.note}</div>` : ''}
+            <div class="row-flex" style="margin-top:10px; flex-wrap:wrap;">
+              ${hasPlayable ? `<button type="button" class="btn-primary" style="flex:1;" onclick="playLibTrack(${realIdx})">▶️ Играть целиком</button>` : ''}
+              <a href="https://muzofond.fm/search/${enc}" target="_blank" rel="noopener" class="btn-secondary" style="text-decoration:none;">🎶 Muzofond</a>
+              <a href="https://vk.com/audio?q=${enc}" target="_blank" rel="noopener" class="btn-secondary" style="text-decoration:none;">🎵 ВК</a>
+              <button type="button" class="btn-secondary" onclick="openEditModal(${t.id})" title="Редактировать">✏️</button>
+              <button type="button" class="btn-secondary" style="color:var(--danger);" onclick="deleteTrack(${t.id})" title="Удалить">🗑️</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('searchLib').addEventListener('input', renderLibrary);
+
+    document.getElementById('btnPlayAll').addEventListener('click', () => {
+      const firstPlayable = allTracks.findIndex(isTrackPlayable);
+      if (firstPlayable === -1) {
+        showToast('В коллекции нет треков с прикреплённым аудио или потоком');
+        return;
+      }
+      playMode = 'playlist';
+      updateLoopButtonUI();
+      playLibTrack(firstPlayable);
+      showToast('▶️ Запущен непрерывный плейлист коллекции');
+    });
+
+    window.openEditModal = function(id) {
+      const t = allTracks.find(x => x.id === id);
+      if (!t) return;
+      document.getElementById('editId').value = t.id;
+      document.getElementById('editArtist').value = t.artist;
+      document.getElementById('editTitle').value = t.title;
+      document.getElementById('editQuality').value = t.quality || '320 kbps';
+      document.getElementById('editUrl').value = t.url || '';
+      document.getElementById('editNote').value = t.note || '';
+      document.getElementById('editFile').value = '';
+      document.getElementById('editModal').style.display = 'flex';
+    };
+
+    function closeEditModal() {
+      document.getElementById('editModal').style.display = 'none';
+    }
+    document.getElementById('btnCloseEdit').addEventListener('click', closeEditModal);
+    document.getElementById('btnCancelEdit').addEventListener('click', closeEditModal);
+
+    document.getElementById('btnApplyEdit').addEventListener('click', () => {
+      const id = Number(document.getElementById('editId').value);
+      const tx = db.transaction('tracks', 'readwrite');
+      const store = tx.objectStore('tracks');
+      const getReq = store.get(id);
+      getReq.onsuccess = () => {
+        const record = getReq.result;
+        if (!record) return;
+        record.artist = document.getElementById('editArtist').value.trim() || record.artist;
+        record.title = document.getElementById('editTitle').value.trim() || record.title;
+        record.quality = document.getElementById('editQuality').value;
+        record.url = document.getElementById('editUrl').value.trim();
+        record.note = document.getElementById('editNote').value.trim();
+        const newFile = document.getElementById('editFile').files[0];
+        if (newFile) {
+          record.fileBlob = newFile;
+          record.fileName = newFile.name;
+        }
+        store.put(record);
+      };
+      tx.oncomplete = () => {
+        closeEditModal();
+        showToast('✅ Карточка обновлена');
+        loadTracks();
+      };
+    });
+
+    window.deleteTrack = function(id) {
+      if (!confirm('Удалить трек из коллекции?')) return;
+      const tx = db.transaction('tracks', 'readwrite');
+      tx.objectStore('tracks').delete(id);
+      tx.oncomplete = () => { showToast('Удалено'); loadTracks(); };
+    };
+    // === [КОНЕЦ МОДУЛЯ: СОХРАНЕНИЕ, РЕДАКТИРОВАНИЕ И КОЛЛЕКЦИЯ] ===
+
+    // === [НАЧАЛО МОДУЛЯ: ВСТРОЕННЫЙ МИНИ-ПЛЕЕР С НЕПРЕРЫВНЫМ ПЛЕЙЛИСТОМ] ===
+    const audioEl = document.getElementById('audioEl');
+    const miniPlayer = document.getElementById('miniPlayer');
+    const mpTitle = document.getElementById('mpTitle');
+    const mpTime = document.getElementById('mpTime');
+    const mpPlay = document.getElementById('mpPlay');
+    const mpSeek = document.getElementById('mpSeek');
+    const mpLoopMode = document.getElementById('mpLoopMode');
+    let activeBlobUrl = null;
+
+    function updateLoopButtonUI() {
+      if (playMode === 'playlist') {
+        mpLoopMode.textContent = '🔁 Подряд';
+        mpLoopMode.style.borderColor = 'var(--success)';
+        mpLoopMode.style.color = 'var(--success)';
+      } else if (playMode === 'one') {
+        mpLoopMode.textContent = '🔂 Повтор 1';
+        mpLoopMode.style.borderColor = 'var(--accent-2)';
+        mpLoopMode.style.color = 'var(--accent-2)';
+      } else {
+        mpLoopMode.textContent = '⏹ 1 трек';
+        mpLoopMode.style.borderColor = 'var(--border)';
+        mpLoopMode.style.color = 'var(--muted)';
+      }
+    }
+    updateLoopButtonUI();
+
+    mpLoopMode.addEventListener('click', () => {
+      if (playMode === 'playlist') playMode = 'one';
+      else if (playMode === 'one') playMode = 'off';
+      else playMode = 'playlist';
+      updateLoopButtonUI();
+    });
+
+    function startAudio(src, label) {
+      if (activeBlobUrl) {
+        URL.revokeObjectURL(activeBlobUrl);
+        activeBlobUrl = null;
+      }
+      miniPlayer.style.display = 'flex';
+      mpTitle.textContent = label;
+      audioEl.src = src;
+      audioEl.play().then(() => {
+        mpPlay.textContent = '⏸';
+      }).catch(() => {
+        mpPlay.textContent = '▶️';
+      });
+    }
+
+    function findNextPlayableIndex(fromIdx, step = 1) {
+      if (!allTracks.length) return -1;
+      for (let i = 1; i <= allTracks.length; i++) {
+        const candidate = (fromIdx + step * i + allTracks.length * 2) % allTracks.length;
+        if (isTrackPlayable(allTracks[candidate])) return candidate;
+      }
+      return -1;
+    }
+
+    window.playLibTrack = function(idx) {
+      const t = allTracks[idx];
+      if (!t) return;
+      currentIndex = idx;
+      currentPlayingId = t.id;
+      renderLibrary();
+      if (t.fileBlob) {
+        const url = URL.createObjectURL(t.fileBlob);
+        startAudio(url, `${t.artist} — ${t.title}`);
+        activeBlobUrl = url;
+      } else if (t.url) {
+        startAudio(t.url, `${t.artist} — ${t.title}`);
+      }
+    };
+
+    mpPlay.addEventListener('click', () => {
+      if (audioEl.paused) { audioEl.play(); mpPlay.textContent = '⏸'; }
+      else { audioEl.pause(); mpPlay.textContent = '▶️'; }
+    });
+
+    document.getElementById('mpPrev').addEventListener('click', () => {
+      if (!allTracks.length) return;
+      const startFrom = currentIndex >= 0 ? currentIndex : 0;
+      const prevIdx = findNextPlayableIndex(startFrom, -1);
+      if (prevIdx !== -1) playLibTrack(prevIdx);
+    });
+
+    document.getElementById('mpNext').addEventListener('click', () => {
+      if (!allTracks.length) return;
+      const startFrom = currentIndex >= 0 ? currentIndex : -1;
+      const nextIdx = findNextPlayableIndex(startFrom, 1);
+      if (nextIdx !== -1) playLibTrack(nextIdx);
+    });
+
+    audioEl.addEventListener('ended', () => {
+      if (playMode === 'one') {
+        audioEl.currentTime = 0;
+        audioEl.play();
+        return;
+      }
+      if (playMode === 'playlist' && allTracks.length > 0) {
+        const startFrom = currentIndex >= 0 ? currentIndex : -1;
+        const nextIdx = findNextPlayableIndex(startFrom, 1);
+        if (nextIdx !== -1) {
+          playLibTrack(nextIdx);
+          return;
+        }
+      }
+      mpPlay.textContent = '▶️';
+    });
+
+    audioEl.addEventListener('timeupdate', () => {
+      mpTime.textContent = `${fmtTime(audioEl.currentTime)} / ${fmtTime(audioEl.duration)}`;
+      if (audioEl.duration) {
+        mpSeek.value = Math.floor((audioEl.currentTime / audioEl.duration) * 100);
+      }
+    });
+
+    mpSeek.addEventListener('input', () => {
+      if (audioEl.duration) {
+        audioEl.currentTime = (mpSeek.value / 100) * audioEl.duration;
+      }
+    });
+    // === [КОНЕЦ МОДУЛЯ: ВСТРОЕННЫЙ МИНИ-ПЛЕЕР С НЕПРЕРЫВНЫМ ПЛЕЙЛИСТОМ] ===
+
+    // === [НАЧАЛО МОДУЛЯ: НАВИГАЦИЯ И ЭКСПОРТ/ИМПОРТ] ===
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tabAdd').style.display = btn.dataset.tab === 'tabAdd' ? 'block' : 'none';
+        document.getElementById('tabList').style.display = btn.dataset.tab === 'tabList' ? 'block' : 'none';
+      });
+    });
+
+    document.getElementById('btnExport').addEventListener('click', () => {
+      const clean = allTracks.map(({ fileBlob, ...rest }) => rest);
+      const blob = new Blob([JSON.stringify(clean, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `bloknot_melomana_${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+    });
+
+    document.getElementById('btnImport').addEventListener('click', () => document.getElementById('importFile').click());
+    document.getElementById('importFile').addEventListener('change', (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const arr = JSON.parse(reader.result);
+          if (!Array.isArray(arr)) throw new Error();
+          const tx = db.transaction('tracks', 'readwrite');
+          const store = tx.objectStore('tracks');
+          arr.forEach(item => { delete item.id; store.add(item); });
+          tx.oncomplete = () => { showToast('Импорт завершён'); loadTracks(); };
+        } catch (err) {
+          showToast('Ошибка чтения JSON');
+        }
+      };
+      reader.readAsText(f);
+    });
+
+    initDB().then(loadTracks);
+    // === [КОНЕЦ МОДУЛЯ: НАВИГАЦИЯ И ЭКСПОРТ/ИМПОРТ] ===
+  </script>
+</body>
+</html>
