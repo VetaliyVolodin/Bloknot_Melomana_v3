@@ -122,7 +122,7 @@ public class MainActivity extends Activity {
             super.onActivityResult(requestCode, resultCode, data);
         }
     }
-
+webView.postDelayed(() -> webView.loadUrl("http://127.0.0"), 300);
     @Override
     public void onBackPressed() {
         if (webView != null && webView.canGoBack()) {
