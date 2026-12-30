@@ -9,7 +9,6 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
-import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.PermissionRequest;
 import android.webkit.URLUtil;
@@ -33,12 +32,10 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Запрашиваем доступ к микрофону для голосового поиска
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_CODE_PERMISSIONS);
         }
 
-        // Запускаем локальный сервер на порту 8080
         localServer = new LocalMelomanServer(this, 8080);
         localServer.startServer();
 
@@ -62,7 +59,6 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> request.grant(request.getResources()));
             }
 
-            // Поддержка импорта JSON-коллекции через <input type="file">
             @Override
             public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
                 if (fileUploadCallback != null) {
@@ -80,7 +76,6 @@ public class MainActivity extends Activity {
             }
         });
 
-        // Поддержка скачивания MP3 и экспорта JSON
         webView.setDownloadListener(new DownloadListener() {
             @Override
             public void onDownloadStart(String url, String userAgent, String contentDisposition, String mimetype, long contentLength) {
@@ -106,8 +101,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        // Небольшая пауза, чтобы ServerSocket успел занять порт 8080
-        webView.postDelayed(() -> webView.loadUrl("http://127.0.0"), 200);
+        webView.postDelayed(() -> webView.loadUrl("http://127.0.0"), 300);
     }
 
     @Override
@@ -122,7 +116,7 @@ public class MainActivity extends Activity {
             super.onActivityResult(requestCode, resultCode, data);
         }
     }
-webView.postDelayed(() -> webView.loadUrl("http://127.0.0"), 300);
+
     @Override
     public void onBackPressed() {
         if (webView != null && webView.canGoBack()) {
