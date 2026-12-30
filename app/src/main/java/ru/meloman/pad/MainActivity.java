@@ -101,7 +101,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        webView.postDelayed(() -> webView.loadUrl("http://127.0.0"), 300);
+       webView.postDelayed(() -> webView.loadUrl("http://127.0.0.1:8080/index.html"), 300);
     }
 
     @Override
