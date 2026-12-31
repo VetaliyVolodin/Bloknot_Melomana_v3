@@ -160,6 +160,153 @@
   </style>
 </head>
 <body>
+<!-- === [НАЧАЛО МОДУЛЯ: СПЛЭШ И ИКОНКА] === -->
+<style>
+#splash-screen {
+  position: fixed !important;
+  inset: 0;
+  z-index: 99999 !important;
+  background: radial-gradient(circle at center, #181c26 0%, #0b0d12 100%) !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1200px;
+  overflow: hidden;
+  transition: opacity 0.4s ease;
+}
+.splash-page {
+  width: 88%;
+  max-width: 380px;
+  padding: 36px 24px;
+  background: #181c26 !important;
+  border: 1px solid #2d3446;
+  border-radius: 22px;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85);
+  transform-origin: left center;
+  animation: splashZoomIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.splash-page.turn-exit {
+  animation: pageTurnExit 0.85s cubic-bezier(0.64, 0, 0.78, 0) forwards;
+}
+.splash-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+@keyframes splashZoomIn {
+  0% { opacity: 0; transform: scale(0.85) translateY(15px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes pageTurnExit {
+  0% { transform: rotateY(0deg) scale(1); opacity: 1; }
+  40% { transform: rotateY(-35deg) scale(1.03); opacity: 0.95; box-shadow: 25px 20px 60px rgba(0, 0, 0, 0.9); }
+  100% { transform: rotateY(-105deg) scale(0.95); opacity: 0; }
+}
+</style>
+
+<div id="splash-screen">
+  <div class="splash-page" id="splash-page">
+    <svg class="splash-svg" viewBox="0 0 360 220" xmlns="http://w3.org">
+      <g stroke="#2d3446" stroke-width="1.5">
+        <line x1="20" y1="55" x2="340" y2="55" />
+        <line x1="20" y1="70" x2="340" y2="70" />
+        <line x1="20" y1="85" x2="340" y2="85" />
+        <line x1="20" y1="100" x2="340" y2="100" />
+        <line x1="20" y1="115" x2="340" y2="115" />
+      </g>
+      <g fill="#f59e0b" opacity="0.95">
+        <ellipse cx="145" cy="62" rx="4.5" ry="3.2" transform="rotate(-20 145 62)" />
+        <rect x="148.5" y="45" width="1.5" height="17" />
+        <ellipse cx="215" cy="92" rx="4.5" ry="3.2" transform="rotate(-20 215 92)" />
+        <rect x="218.5" y="75" width="1.5" height="17" />
+        <ellipse cx="275" cy="70" rx="4.5" ry="3.2" transform="rotate(-20 275 70)" />
+        <rect x="278.5" y="53" width="1.5" height="17" />
+      </g>
+      <path d="M 68 38 L 94 38 M 68 38 L 68 128 C 68 136 58 138 55 131 C 53 126 58 122 63 124 M 68 82 C 92 80 102 94 98 109 C 94 122 76 124 68 115 C 62 108 66 95 78 95 C 86 95 89 103 83 108" 
+            fill="none" stroke="#018cf8" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+      <text x="115" y="108" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-size="29" font-weight="800" letter-spacing="1.5">ЛОКНОТ</text>
+      <text x="85" y="156" fill="#94a3b8" font-family="system-ui, -apple-system, sans-serif" font-size="26" font-weight="600" letter-spacing="1">меломан</text>
+      <g fill="#f59e0b">
+        <ellipse cx="212" cy="150" rx="7" ry="5" transform="rotate(-20 212 150)" />
+        <rect x="217.5" y="124" width="2.2" height="26" />
+        <path d="M 218.5 124 Q 228 129 226 138" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round" />
+        <circle cx="234" cy="153" r="2.2" />
+        <circle cx="243" cy="153" r="2.2" />
+        <circle cx="252" cy="153" r="2.2" />
+      </g>
+    </svg>
+  </div>
+</div>
+
+<script>
+// === [НАЧАЛО МОДУЛЯ: ЛОГИКА ИКОНКИ И СПЛЭША] ===
+(function() {
+  function generateAppIcon512() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#0f1117';
+    ctx.beginPath();
+    ctx.roundRect(0, 0, 512, 512, 110);
+    ctx.fill();
+    ctx.strokeStyle = '#2d3446';
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 5; i++) {
+      const y = 160 + i * 45;
+      ctx.beginPath();
+      ctx.moveTo(60, y);
+      ctx.lineTo(452, y);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#018cf8';
+    ctx.lineWidth = 22;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(195, 110);
+    ctx.lineTo(295, 110);
+    ctx.moveTo(195, 110);
+    ctx.lineTo(195, 395);
+    ctx.bezierCurveTo(195, 425, 155, 430, 148, 405);
+    ctx.moveTo(195, 250);
+    ctx.bezierCurveTo(290, 240, 325, 295, 310, 345);
+    ctx.bezierCurveTo(295, 390, 225, 395, 195, 365);
+    ctx.stroke();
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.ellipse(365, 205, 18, 13, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(379, 145, 6, 60);
+    const pngUrl = canvas.toDataURL('image/png');
+    let link = document.querySelector("link[rel~='icon']");
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'icon';
+      document.head.appendChild(link);
+    }
+    link.href = pngUrl;
+    window.APP_ICON_512_PNG = pngUrl;
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    generateAppIcon512();
+    const splash = document.getElementById('splash-screen');
+    const page = document.getElementById('splash-page');
+    if (splash && page) {
+      setTimeout(() => {
+        page.classList.add('turn-exit');
+        setTimeout(() => {
+          splash.style.opacity = '0';
+          setTimeout(() => splash.remove(), 400);
+        }, 650);
+      }, 1800);
+    }
+  });
+})();
+// === [КОНЕЦ МОДУЛЯ: ЛОГИКА ИКОНКИ И СПЛЭША] ===
+</script>
+<!-- === [КОНЕЦ МОДУЛЯ: СПЛЭШ И ИКОНКА] === -->
 
   <!-- === [НАЧАЛО МОДУЛЯ: ШАПКА И НАВИГАЦИЯ] === -->
   <header>
